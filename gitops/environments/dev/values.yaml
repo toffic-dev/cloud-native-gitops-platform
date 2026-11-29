@@ -5,6 +5,8 @@ image:
 replicaCount: 2
 env:
   APP_ENV: dev
+monitoring:
+  enabled: true
 vault:
   enabled: true
   role: gitops-demo-api-dev
