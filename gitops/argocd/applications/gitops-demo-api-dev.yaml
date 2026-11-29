@@ -42,6 +42,10 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - PrunePropagationPolicy=foreground
+      # Prune only after every new resource is Healthy. Without this, the
+      # Deployment -> Rollout migration deleted the old pods ~20s before the
+      # Rollout existed, causing ~50s of downtime (see docs).
+      - PruneLast=true
       - ApplyOutOfSyncOnly=true
     retry:
       limit: 5
