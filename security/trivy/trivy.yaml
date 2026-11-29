@@ -1,0 +1,18 @@
+# Trivy policy used by CI (.github/workflows/ci.yml) and for local scans:
+#   docker run --rm -v //var/run/docker.sock:/var/run/docker.sock \
+#     -v "$PWD/security/trivy:/cfg" aquasec/trivy:0.76.2 \
+#     image --config /cfg/trivy.yaml gitops-demo-api:<tag>
+#
+# Gate: fail on HIGH/CRITICAL vulnerabilities that have a fix available.
+# Unfixed CVEs are reported to GitHub code scanning but do not block,
+# since there is no action we can take until upstream ships a patch.
+scan:
+  scanners:
+    - vuln
+    - secret
+severity:
+  - HIGH
+  - CRITICAL
+vulnerability:
+  ignore-unfixed: true
+exit-code: 1

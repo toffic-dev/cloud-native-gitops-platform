@@ -10,7 +10,9 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install -r requirements.txt \
+ # pip is only needed at build time; its vendored libraries carry CVEs.
+ && pip uninstall -y pip
 
 
 # ---- Runtime stage: minimal image, non-root user ----
@@ -28,8 +30,15 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     APP_VERSION=${APP_VERSION}
 
+# Apply OS security patches and remove the base image's pip/ensurepip
+# (not needed at runtime, and their vendored libraries carry CVEs).
 # Fixed numeric UID/GID so Kubernetes can enforce runAsNonRoot.
-RUN groupadd --system --gid 10001 app \
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m pip uninstall -y pip \
+ && rm -rf /usr/local/lib/python3.14/ensurepip \
+ && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 
 COPY --from=builder /opt/venv /opt/venv
