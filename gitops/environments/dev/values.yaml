@@ -5,3 +5,7 @@ image:
 replicaCount: 2
 env:
   APP_ENV: dev
+vault:
+  enabled: true
+  role: gitops-demo-api-dev
+  secretPath: gitops-platform/dev/gitops-demo-api
