@@ -1,0 +1,9 @@
+# Dev environment overrides for helm/application.
+# Argo CD renders the chart with these values; CI updates image.tag.
+image:
+  tag: sha-dd11004
+
+replicaCount: 2
+
+env:
+  APP_ENV: dev

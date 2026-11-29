@@ -1,0 +1,11 @@
+apiVersion: v2
+name: gitops-demo-api
+description: Helm chart for the gitops-demo-api FastAPI service
+type: application
+version: 0.1.0          # chart version — bump when templates change
+appVersion: "sha-dd11004"  # default image tag; environments override image.tag
+home: https://github.com/toffic-dev/cloud-native-gitops-platform
+sources:
+  - https://github.com/toffic-dev/cloud-native-gitops-platform
+maintainers:
+  - name: toffic-dev

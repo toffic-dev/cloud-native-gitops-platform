@@ -1,0 +1,57 @@
+name: Helm chart
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "helm/**"
+      - "gitops/environments/**"
+      - ".github/workflows/helm.yml"
+  pull_request:
+    paths:
+      - "helm/**"
+      - "gitops/environments/**"
+      - ".github/workflows/helm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUBERNETES_VERSION: "1.35.0"   # matches the k3d cluster
+  KUBECONFORM_VERSION: "v0.8.0"
+
+jobs:
+  validate:
+    name: Lint and validate chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: Azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+
+      - name: Helm lint (defaults and every environment)
+        run: |
+          helm lint helm/application --strict
+          for values in gitops/environments/*/values.yaml; do
+            echo "::group::lint with $values"
+            helm lint helm/application --strict -f "$values"
+            echo "::endgroup::"
+          done
+
+      - name: Validate rendered manifests against the Kubernetes schema
+        run: |
+          for values in gitops/environments/*/values.yaml; do
+            env_name=$(basename "$(dirname "$values")")
+            echo "::group::kubeconform $env_name"
+            helm template "gitops-demo-api" helm/application -n "$env_name" -f "$values" \
+              | docker run --rm -i "ghcr.io/yannh/kubeconform:${KUBECONFORM_VERSION}" \
+                  -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" -
+            echo "::endgroup::"
+          done
