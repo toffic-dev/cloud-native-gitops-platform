@@ -37,6 +37,12 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { memory: 256Mi }
+        # PolicyExceptions are honoured only from the kyverno namespace, so
+        # workload owners cannot exempt themselves.
+        features:
+          policyExceptions:
+            enabled: true
+            namespace: kyverno
         # Not used yet (no CleanupPolicies); saves memory.
         cleanupController:
           enabled: false

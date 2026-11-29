@@ -1,0 +1,51 @@
+# Documented, narrowly scoped exceptions for third-party monitoring
+# components. Kyverno only honours PolicyExceptions from the kyverno
+# namespace (see gitops/argocd/applications/kyverno.yaml), so workload
+# owners cannot grant themselves exceptions.
+#
+# Each exception names exactly one policy, one namespace and specific
+# components. Everything else in the monitoring namespace is still enforced.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: node-exporter-host-access
+  namespace: kyverno
+  annotations:
+    platform.toffic.dev/justification: >-
+      node-exporter reports node-level CPU, memory, disk and network metrics.
+      It needs hostNetwork, hostPID and read-only hostPath mounts of /proc,
+      /sys and / to do so. It still runs non-root, with no privilege
+      escalation and all capabilities dropped.
+spec:
+  policyRefs:
+    - name: pod-security-hardening
+      kind: ValidatingPolicy
+  matchConditions:
+    - name: node-exporter-in-monitoring
+      expression: >-
+        object.metadata.namespace == 'monitoring'
+        && has(object.metadata.labels)
+        && object.metadata.labels[?'app.kubernetes.io/name'].orValue('') == 'prometheus-node-exporter'
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: monitoring-sidecars-without-probes
+  namespace: kyverno
+  annotations:
+    platform.toffic.dev/justification: >-
+      Grafana's dashboard/datasource sidecars and the config-reloader sidecars
+      of Alloy, Prometheus and Alertmanager expose no health endpoints and
+      their charts/operator offer no probe settings. The main containers of
+      these workloads do define liveness and readiness probes.
+spec:
+  policyRefs:
+    - name: require-probes
+      kind: ValidatingPolicy
+  matchConditions:
+    - name: known-monitoring-workloads
+      expression: >-
+        object.metadata.namespace == 'monitoring'
+        && has(object.metadata.labels)
+        && object.metadata.labels[?'app.kubernetes.io/name'].orValue('')
+           in ['grafana', 'alloy', 'prometheus', 'alertmanager']

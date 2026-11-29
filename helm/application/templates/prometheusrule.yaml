@@ -1,0 +1,63 @@
+{{- if and .Values.monitoring.enabled .Values.monitoring.alerts.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $job := include "app.fullname" . }}
+{{- $sel := printf "namespace=%q, job=%q" $ns $job }}
+{{- $a := .Values.monitoring.alerts }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ include "app.fullname" . }}.availability
+      rules:
+        - alert: GitopsDemoApiDown
+          expr: absent(up{ {{ $sel }} } == 1)
+          for: 2m
+          labels:
+            severity: critical
+            namespace: {{ $ns }}
+          annotations:
+            summary: "{{ $job }} has no healthy scrape targets in {{ $ns }}"
+            description: "No instance of {{ $job }} has been successfully scraped for 2 minutes. The service is likely down."
+
+        - alert: GitopsDemoApiHighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{ {{ $sel }}, status=~"5.." }[5m]))
+              /
+              sum(rate(http_requests_total{ {{ $sel }} }[5m]))
+            ) > {{ $a.errorRateThreshold }}
+          for: 5m
+          labels:
+            severity: warning
+            namespace: {{ $ns }}
+          annotations:
+            summary: "{{ $job }} 5xx error rate above {{ mulf $a.errorRateThreshold 100 }}%"
+            description: {{ printf "5xx ratio is {{ $value | humanizePercentage }} over the last 5 minutes." | quote }}
+
+        - alert: GitopsDemoApiHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{ {{ $sel }} }[5m]))
+            ) > {{ $a.p95LatencySeconds }}
+          for: 10m
+          labels:
+            severity: warning
+            namespace: {{ $ns }}
+          annotations:
+            summary: "{{ $job }} p95 latency above {{ $a.p95LatencySeconds }}s"
+            description: {{ printf "p95 latency is {{ $value | humanizeDuration }}." | quote }}
+
+        - alert: GitopsDemoApiRestarting
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="{{ $ns }}", pod=~"{{ $job }}-.*"}[15m]) > 2
+          labels:
+            severity: warning
+            namespace: {{ $ns }}
+          annotations:
+            summary: "{{ $job }} container restarting repeatedly"
+            description: {{ printf "Pod {{ $labels.pod }} restarted {{ $value | humanize }} times in 15 minutes (crash loop or failing liveness probe)." | quote }}
+{{- end }}

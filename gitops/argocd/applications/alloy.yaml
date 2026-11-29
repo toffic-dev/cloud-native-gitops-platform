@@ -1,0 +1,130 @@
+# Grafana Alloy log collector. Tails pod logs through the Kubernetes API
+# (loki.source.kubernetes) instead of hostPath mounts of /var/log, so it runs
+# as a normal non-root Deployment that passes the platform's Kyverno policies.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+spec:
+  project: infrastructure
+
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: alloy
+    targetRevision: 1.16.0
+    helm:
+      releaseName: alloy
+      valuesObject:
+        controller:
+          type: deployment
+          replicas: 1
+          volumes:
+            extra:
+              - name: tmp
+                emptyDir:
+                  sizeLimit: 256Mi
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            fsGroup: 473
+            seccompProfile:
+              type: RuntimeDefault
+        alloy:
+          stabilityLevel: generally-available
+          resources:
+            requests: { cpu: 20m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # Alloy writes its WAL/state here; rootfs is read-only.
+          storagePath: /tmp/alloy
+          livenessProbe:
+            tcpSocket:
+              port: 12345
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          mounts:
+            varlog: false
+            dockercontainers: false
+            # Writable scratch for storagePath (rootfs is read-only).
+            extra:
+              - name: tmp
+                mountPath: /tmp
+          configMap:
+            create: true
+            content: |
+              // Discover every pod on the cluster.
+              discovery.kubernetes "pods" {
+                role = "pod"
+              }
+
+              // Turn Kubernetes metadata into useful Loki labels.
+              discovery.relabel "pods" {
+                targets = discovery.kubernetes.pods.targets
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label  = "container"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+                  target_label  = "app"
+                }
+              }
+
+              // Tail logs via the Kubernetes API (no hostPath needed).
+              loki.source.kubernetes "pods" {
+                targets    = discovery.relabel.pods.output
+                forward_to = [loki.write.default.receiver]
+              }
+
+              loki.write "default" {
+                endpoint {
+                  url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+                }
+              }
+        configReloader:
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

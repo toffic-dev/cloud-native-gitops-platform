@@ -35,19 +35,27 @@ variable "kv_mount" {
 variable "applications" {
   description = <<-EOT
     Workloads allowed to read secrets. Each gets a read-only policy on
-    <kv_mount>/data/gitops-platform/<environment>/<name> and a Kubernetes
-    auth role bound to exactly one ServiceAccount in one namespace.
+    <kv_mount>/data/gitops-platform/<environment>/<secret_name> and a
+    Kubernetes auth role bound to exactly one ServiceAccount in one namespace.
+    secret_name defaults to the ServiceAccount name.
   EOT
   type = map(object({
     environment     = string
     namespace       = string
     service_account = string
+    secret_name     = optional(string)
   }))
   default = {
     "gitops-demo-api-dev" = {
       environment     = "dev"
       namespace       = "dev"
       service_account = "gitops-demo-api"
+    }
+    "grafana-admin" = {
+      environment     = "platform"
+      namespace       = "monitoring"
+      service_account = "grafana-vault"
+      secret_name     = "grafana-admin"
     }
   }
 }

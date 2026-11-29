@@ -15,6 +15,17 @@ imagePullSecrets: []
 env:
   APP_ENV: default
 
+# Prometheus Operator integration (requires its CRDs in the cluster).
+monitoring:
+  enabled: false
+  scrapeInterval: 30s
+  alerts:
+    enabled: true
+    errorRateThreshold: 0.05     # 5% of requests returning 5xx
+    p95LatencySeconds: 0.5
+  dashboard:
+    enabled: true                # ConfigMap picked up by Grafana's sidecar
+
 # Secrets from HashiCorp Vault via the Vault Secrets Operator (VSO).
 # Requires VSO in the cluster and the Vault side configured by
 # infrastructure/terraform/vault.

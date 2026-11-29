@@ -9,7 +9,7 @@ locals {
   # "gitops-demo-api-dev" -> gitops-platform/dev/gitops-demo-api
   app_secret_paths = {
     for key, app in var.applications :
-    key => "gitops-platform/${app.environment}/${app.service_account}"
+    key => "gitops-platform/${app.environment}/${coalesce(app.secret_name, app.service_account)}"
   }
 }
 

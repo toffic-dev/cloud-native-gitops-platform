@@ -1,0 +1,38 @@
+# Platform-owned monitoring configuration that is not part of any chart:
+# Grafana admin credentials from Vault (observability/grafana).
+# Synced before kube-prometheus-stack so the Secret exists when Grafana starts.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+spec:
+  project: infrastructure
+
+  source:
+    repoURL: https://github.com/toffic-dev/cloud-native-gitops-platform.git
+    targetRevision: main
+    path: observability/grafana
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
