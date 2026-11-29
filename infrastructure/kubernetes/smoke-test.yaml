@@ -1,0 +1,99 @@
+# Cluster smoke test: deploys the locally built image end-to-end
+# (Deployment -> Service -> Traefik Ingress) to prove the cluster works.
+#
+#   k3d image import gitops-demo-api:0.1.0 -c gitops-platform
+#   kubectl apply -f infrastructure/kubernetes/smoke-test.yaml
+#   curl http://127.0.0.1:18080/
+#   kubectl delete -f infrastructure/kubernetes/smoke-test.yaml
+#
+# The Helm chart (helm/application) replaces this for real deployments.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smoke-test
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-demo-api
+  namespace: smoke-test
+  labels:
+    app.kubernetes.io/name: gitops-demo-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gitops-demo-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gitops-demo-api
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: gitops-demo-api:0.1.0
+          imagePullPolicy: Never   # image is imported into the node, not pulled
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: APP_ENV
+              value: k3d-smoke-test
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitops-demo-api
+  namespace: smoke-test
+spec:
+  selector:
+    app.kubernetes.io/name: gitops-demo-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gitops-demo-api
+  namespace: smoke-test
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gitops-demo-api
+                port:
+                  name: http

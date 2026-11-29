@@ -1,0 +1,45 @@
+# Local single-node K3s cluster running inside Docker via k3d.
+#
+#   Create:  k3d cluster create --config infrastructure/kubernetes/k3d-cluster.yaml
+#   Delete:  k3d cluster delete gitops-platform
+#
+# This is a development/demo environment, not a highly available cluster.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: gitops-platform
+
+servers: 1
+agents: 0
+
+# Pin the K3s version so the cluster is reproducible.
+image: rancher/k3s:v1.35.5-k3s1
+
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+
+# Ingress (Traefik) exposed on localhost only.
+# Host port 8080 is already in use on this machine, so 18080/18443 are used.
+ports:
+  - port: 127.0.0.1:18080:80
+    nodeFilters:
+      - loadbalancer
+  - port: 127.0.0.1:18443:443
+    nodeFilters:
+      - loadbalancer
+
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  k3s:
+    extraArgs:
+      # Keep the node from being evicted under memory pressure on a 16 GB host.
+      - arg: --kubelet-arg=eviction-hard=memory.available<200Mi
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
