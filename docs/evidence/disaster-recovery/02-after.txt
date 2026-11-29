@@ -1,0 +1,45 @@
+# Platform state after rebuild from Git
+captured_utc: 2026-11-29T15:43:53Z
+
+## Argo CD applications
+alloy                    Synced   Healthy   1.16.0
+argo-rollouts            Synced   Healthy   2.43.12
+gitops-demo-api-dev      Synced   Healthy   2dfeef8
+kube-prometheus-stack    Synced   Healthy   94.2.1
+kyverno                  Synced   Healthy   3.10.0
+kyverno-policies         Synced   Healthy   2dfeef8
+loki                     Synced   Healthy   7.7.0
+monitoring-config        Synced   Healthy   2dfeef8
+root                     Synced   Healthy   2dfeef8
+vault-config             Synced   Healthy   2dfeef8
+vault-secrets-operator   Synced   Healthy   2.0.0
+
+## Pods by namespace
+argo-rollouts            1
+argocd                   4
+dev                      5
+kube-system              5
+kyverno                  3
+monitoring               8
+vault-secrets-operator   1
+
+## App
+rollout: Healthy 5/5
+image: ghcr.io/toffic-dev/gitops-demo-api:sha-6492be6
+GET /: {"service":"gitops-demo-api","version":"sha-6492be6","environment":"dev","secrets":{"api_key_loaded":true,"api_key_fingerprint":"1da30bea"}}
+
+## Kyverno
+disallow-mutable-image-tags pod-security-hardening require-probes require-resources restrict-image-registries 
+exception: monitoring-sidecars-without-probes
+exception: node-exporter-host-access
+enforcement check: Policy restrict-image-registries failed
+
+## Vault integration
+connection valid=true
+secret dev/gitops-demo-api-vault: ['_raw', 'api_key']
+secret monitoring/grafana-admin: ['_raw', 'admin-password', 'admin-user']
+
+## Monitoring
+prometheus targets up: 19
+app rules loaded: 4
+loki namespaces: ['argo-rollouts', 'argocd', 'dev', 'kube-system', 'kyverno', 'monitoring', 'vault-secrets-operator']
