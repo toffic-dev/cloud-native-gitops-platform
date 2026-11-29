@@ -7,7 +7,7 @@ replicaCount: 5
 env:
   APP_ENV: dev
   # Canary demo knob: fraction of GET / requests that return 500.
-  FAULT_ERROR_RATE: "0"
+  FAULT_ERROR_RATE: "0.3"
 monitoring:
   enabled: true
 rollout:
