@@ -13,7 +13,7 @@ metadata:
       Images must use an explicit tag other than "latest", or a digest, so
       every deployment is reproducible and traceable to a CI build.
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   evaluation:
     background:
       enabled: true
@@ -56,7 +56,7 @@ metadata:
       may only run images from ghcr.io/toffic-dev/, i.e. images that passed
       CI tests and the Trivy security gate.
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   evaluation:
     background:
       enabled: true

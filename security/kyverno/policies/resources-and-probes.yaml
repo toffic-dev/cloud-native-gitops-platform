@@ -14,7 +14,7 @@ metadata:
       must define liveness and readiness probes so Kubernetes can self-heal
       and route traffic only to ready pods.
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   evaluation:
     background:
       enabled: true

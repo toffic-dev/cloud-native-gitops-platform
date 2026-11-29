@@ -13,7 +13,7 @@ metadata:
       Pods must not use privileged mode or host namespaces/paths, must run as
       non-root, must disallow privilege escalation and must drop ALL capabilities.
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]
   evaluation:
     background:
       enabled: true
