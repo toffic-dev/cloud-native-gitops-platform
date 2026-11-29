@@ -33,10 +33,28 @@ resource "vault_auth_backend" "kubernetes" {
 resource "vault_kubernetes_auth_backend_config" "this" {
   backend            = vault_auth_backend.kubernetes.path
   kubernetes_host    = var.kubernetes_host
-  kubernetes_ca_cert = data.kubernetes_secret_v1.vault_auth.data["ca.crt"]
-  token_reviewer_jwt = data.kubernetes_secret_v1.vault_auth.data["token"]
+  kubernetes_ca_cert = try(data.kubernetes_secret_v1.vault_auth.data["ca.crt"], null)
+  token_reviewer_jwt = try(data.kubernetes_secret_v1.vault_auth.data["token"], null)
   # Vault validates tokens via TokenReview, which also checks revocation.
   disable_local_ca_jwt = true
+
+  lifecycle {
+    # The kubernetes_secret_v1 data source returns empty data (not an error)
+    # when the Secret does not exist yet, e.g. right after a cluster rebuild
+    # before Argo CD has synced the vault-config app. Fail with a clear message.
+    precondition {
+      condition = (
+        can(data.kubernetes_secret_v1.vault_auth.data["token"]) &&
+        can(data.kubernetes_secret_v1.vault_auth.data["ca.crt"])
+      )
+      error_message = <<-EOT
+        Secret vault-secrets-operator/vault-auth-token is missing or not yet
+        populated. Wait until Argo CD shows the vault-config app as
+        Synced/Healthy, then re-run terraform plan:
+          kubectl -n argocd get application vault-config
+      EOT
+    }
+  }
 }
 
 # --- Least-privilege policy + role per application ---------------------------
