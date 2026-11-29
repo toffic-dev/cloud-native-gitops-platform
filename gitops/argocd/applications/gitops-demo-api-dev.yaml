@@ -1,0 +1,48 @@
+# Argo CD Application: deploys helm/application to the dev namespace using
+# gitops/environments/dev/values.yaml. Git is the source of truth:
+#   - automated sync: new commits on main are deployed automatically
+#   - prune: resources removed from Git are deleted from the cluster
+#   - selfHeal: manual changes in the cluster are reverted to match Git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitops-demo-api-dev
+  namespace: argocd
+  finalizers:
+    # Deleting the Application also deletes the resources it deployed.
+    - resources-finalizer.argocd.argoproj.io/foreground
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+    environment: dev
+spec:
+  project: platform
+
+  source:
+    repoURL: https://github.com/toffic-dev/cloud-native-gitops-platform.git
+    targetRevision: main
+    path: helm/application
+    helm:
+      releaseName: gitops-demo-api
+      valueFiles:
+        - ../../gitops/environments/dev/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dev
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+  revisionHistoryLimit: 10

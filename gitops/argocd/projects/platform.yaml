@@ -1,0 +1,40 @@
+# AppProject: guardrails for what Argo CD may deploy, from where, and to where.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  # Prevent deleting the project while applications still reference it.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Cloud Native GitOps Platform workloads
+
+  # Only this repository may be used as a source.
+  sourceRepos:
+    - https://github.com/toffic-dev/cloud-native-gitops-platform.git
+
+  # Only these namespaces on the local cluster may be targeted.
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: dev
+
+  # Cluster-scoped resources: only Namespaces (for CreateNamespace=true).
+  # Applications cannot create ClusterRoles, CRDs, webhooks, etc.
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+
+  # Any namespaced resource is allowed inside the permitted namespaces...
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  # ...except these, which belong to cluster administrators.
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+
+  orphanedResources:
+    warn: true

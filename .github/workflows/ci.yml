@@ -57,6 +57,8 @@ jobs:
     name: Build, scan and publish image
     needs: test
     runs-on: ubuntu-latest
+    outputs:
+      image_tag: sha-${{ steps.version.outputs.short_sha }}
     permissions:
       contents: read
       packages: write          # push to GHCR
@@ -153,4 +155,51 @@ jobs:
             echo '```'
             echo "${{ steps.meta.outputs.tags }}"
             echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # GitOps hand-off: CI never touches the cluster. It records the new image
+  # tag in Git, and Argo CD deploys whatever Git says.
+  update-gitops:
+    name: Promote image to dev (GitOps)
+    needs: build-scan-push
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commit the tag bump
+    concurrency:
+      group: gitops-promote-dev
+      cancel-in-progress: false
+    env:
+      VALUES_FILE: gitops/environments/dev/values.yaml
+      IMAGE_TAG: ${{ needs.build-scan-push.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Update image tag in dev values
+        run: |
+          current=$(yq '.image.tag' "$VALUES_FILE")
+          echo "dev image tag: ${current} -> ${IMAGE_TAG}"
+          yq -i '.image.tag = strenv(IMAGE_TAG)' "$VALUES_FILE"
+          git diff --stat
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo "Tag already ${IMAGE_TAG}; nothing to promote."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(dev): promote gitops-demo-api to ${IMAGE_TAG}"
+          # Retry in case main moved while this pipeline was running.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && break
+            echo "push failed (attempt ${attempt}), retrying..."; sleep $((attempt * 5))
+          done
+          {
+            echo "### Promoted to dev"
+            echo "\`${VALUES_FILE}\` → \`image.tag: ${IMAGE_TAG}\`"
+            echo "Argo CD will sync this within ~60s."
           } >> "$GITHUB_STEP_SUMMARY"

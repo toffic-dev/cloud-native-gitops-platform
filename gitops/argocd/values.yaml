@@ -1,0 +1,52 @@
+# Argo CD installation values (argo/argo-cd chart 10.20.0, Argo CD v3.6.3).
+#
+#   helm repo add argo https://argoproj.github.io/argo-helm
+#   helm upgrade --install argocd argo/argo-cd --version 10.20.0 \
+#     -n argocd --create-namespace -f gitops/argocd/values.yaml --wait
+#
+# Trimmed for a 16 GB laptop: no Dex (SSO), notifications or ApplicationSet.
+
+global:
+  domain: argocd.localhost   # *.localhost resolves to 127.0.0.1 in browsers
+
+configs:
+  params:
+    # TLS is not terminated locally; Traefik serves plain HTTP on 127.0.0.1 only.
+    server.insecure: true
+  cm:
+    # Poll Git every 60s instead of the default 180s for a faster demo loop.
+    timeout.reconciliation: 60s
+    exec.enabled: false
+    statusbadge.enabled: true
+
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 512Mi }
+
+redis:
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+applicationSet:
+  replicas: 0   # this chart has no "enabled" flag for ApplicationSet
