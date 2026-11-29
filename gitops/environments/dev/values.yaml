@@ -1,7 +1,7 @@
 # Dev environment overrides for helm/application.
 # Argo CD renders the chart with these values; CI updates image.tag.
 image:
-  tag: sha-6492be6
+  tag: sha-ca2dc2a
 # 5 replicas so canary steps map to whole pods (20% = 1 pod).
 replicaCount: 5
 env:
