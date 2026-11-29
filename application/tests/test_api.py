@@ -21,6 +21,30 @@ def test_root_returns_service_info(client: TestClient):
     assert body["service"]
 
 
+def test_root_reports_no_secret_when_unset(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    body = client.get("/").json()
+    assert body["secrets"] == {"api_key_loaded": False, "api_key_fingerprint": None}
+
+
+def test_root_reports_secret_fingerprint_but_never_the_value(monkeypatch: pytest.MonkeyPatch):
+    secret = "s3cr3t-value-from-vault"
+    monkeypatch.setenv("API_KEY", secret)
+    with TestClient(create_app()) as c:
+        response = c.get("/")
+    body = response.json()
+    assert body["secrets"]["api_key_loaded"] is True
+    fingerprint = body["secrets"]["api_key_fingerprint"]
+    assert len(fingerprint) == 8
+    assert secret not in response.text
+
+
+def test_settings_repr_hides_secret(monkeypatch: pytest.MonkeyPatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("API_KEY", "do-not-log-me")
+    assert "do-not-log-me" not in repr(get_settings())
+
+
 def test_liveness(client: TestClient):
     response = client.get("/health/live")
     assert response.status_code == 200

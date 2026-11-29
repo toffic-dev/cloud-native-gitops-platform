@@ -47,11 +47,15 @@ def create_app() -> FastAPI:
         return response
 
     @app.get("/")
-    async def root() -> dict[str, str]:
+    async def root() -> dict[str, object]:
         return {
             "service": settings.app_name,
             "version": settings.app_version,
             "environment": settings.environment,
+            "secrets": {
+                "api_key_loaded": settings.api_key is not None,
+                "api_key_fingerprint": settings.api_key_fingerprint,
+            },
         }
 
     @app.get("/health/live")
