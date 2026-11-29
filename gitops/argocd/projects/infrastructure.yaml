@@ -17,10 +17,13 @@ spec:
   sourceRepos:
     - https://github.com/toffic-dev/cloud-native-gitops-platform.git
     - https://kyverno.github.io/kyverno/
+    - https://helm.releases.hashicorp.com
 
   destinations:
     - server: https://kubernetes.default.svc
       namespace: kyverno
+    - server: https://kubernetes.default.svc
+      namespace: vault-secrets-operator
     # Cluster-scoped resources (no namespace), e.g. ClusterPolicies and CRDs.
     - server: https://kubernetes.default.svc
       namespace: ""

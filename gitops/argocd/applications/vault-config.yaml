@@ -1,0 +1,38 @@
+# Kubernetes-side Vault integration resources (security/vault/kubernetes):
+# the token-reviewer ServiceAccount Vault uses to validate pod identities,
+# and the lab CA certificate VSO uses to verify Vault's TLS.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vault-config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+spec:
+  project: infrastructure
+
+  source:
+    repoURL: https://github.com/toffic-dev/cloud-native-gitops-platform.git
+    targetRevision: main
+    path: security/vault/kubernetes
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vault-secrets-operator
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

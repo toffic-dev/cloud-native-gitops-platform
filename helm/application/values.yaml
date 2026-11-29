@@ -12,9 +12,23 @@ image:
 imagePullSecrets: []
 
 # Plain (non-secret) configuration passed as environment variables.
-# Secrets will come from Vault in a later milestone.
 env:
   APP_ENV: default
+
+# Secrets from HashiCorp Vault via the Vault Secrets Operator (VSO).
+# Requires VSO in the cluster and the Vault side configured by
+# infrastructure/terraform/vault.
+vault:
+  enabled: false
+  authMount: kubernetes-gitops
+  role: ""                 # Vault Kubernetes auth role
+  kvMount: secret
+  secretPath: ""           # KV v2 path, e.g. gitops-platform/dev/gitops-demo-api
+  refreshAfter: 30s
+  # Keys in the Vault secret to expose to the container as env vars.
+  # The pod will not start until the synced Secret exists (fail closed).
+  envFromKeys:
+    API_KEY: api_key
 
 serviceAccount:
   create: true

@@ -1,0 +1,42 @@
+# Public CA certificate of the vault-ha-lab cluster (../vault-ha-lab/certs/ca.crt).
+# Not sensitive: it lets VSO verify Vault's TLS certificate. The CA *private
+# key* stays in vault-ha-lab/certs/private and is never committed.
+# VSO requires the CA in a Secret (key: ca.crt) for VaultConnection.caCertSecretRef.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vault-ca
+  namespace: vault-secrets-operator
+type: Opaque
+stringData:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIFJTCCAw2gAwIBAgIUVIgIyReAIAIc+tKviF5xonTPRlowDQYJKoZIhvcNAQEL
+    BQAwGjEYMBYGA1UEAwwPVmF1bHQtSEEtTGFiLUNBMB4XDTI2MTEyNTEwNDQ1NloX
+    DTM2MTEyMjEwNDQ1NlowGjEYMBYGA1UEAwwPVmF1bHQtSEEtTGFiLUNBMIICIjAN
+    BgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA6jl6v/1xGdTOmO7cXVFHesnCba7M
+    2I5tFl8y7UvsONdAXYgDkMacBjEqtACuYicUdISD/KmQ3fPfh7CPc9QkLPn7LUKZ
+    iDWz+2ePIhx944WNxKKu2vlh+fy6msLNYVUsrQMgklcGF/lsv9ON90Mma7/qSksB
+    Q2Ntq8WngITVYn/EjkSeDBv/8riTfrUhWWbzo1uGw5H43MuwYe+RnEkGJSTwxCvf
+    0adEOFZkDSQzrBIdMsmv2gIciYJrlk/ULkcTA4bZPfBw6tdMFCc5TpnTXgVdpIxp
+    v/rg9vAev5HA/QX3ySB6SNvPjDs0+5rK6T0RuhSMHJ68++QWUy8wzfNHZDnmhJ/o
+    Zo+1/yitXHSxgTkWFjrPb0vUy+y7oF099l1+ptyychdDlPkWvWqZVUenUMCeDfTk
+    ivLK6yXJ+QlH2Q1oRm+FhWCEZ2hqeHPi+PgrTxxHSZfk0Q1ROo6H9JYqLfhxbOAp
+    2LO7Rb5rcnLbXaYygyeQnN9SwaryXOwRds+Z0qaU84pf7w888O6AhbustZPEBTsq
+    UaE8nBEr8Yx/icZleFNtbTb7V+4viSEiZ41NW3DQunWxr9kYIjAjLbKlZqmMWgna
+    mkggb+4Qj4AycDI7JBTSPeGu6weQCEjySgJVLYhcCHCQM68U+1PKzGcveXOMI6L1
+    4aG+F1ewRq8bNdkCAwEAAaNjMGEwHwYDVR0jBBgwFoAUpX/q5asfYGnRZek5TYGU
+    p6kFvyUwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwHQYDVR0OBBYE
+    FKV/6uWrH2Bp0WXpOU2BlKepBb8lMA0GCSqGSIb3DQEBCwUAA4ICAQBDKiuNQGxS
+    ffQj+qXxTzxqcBcfbJpHrYVs0WRcwH3Cqfq+cAUgdF+9UwpHnFQVJNB+BjNWQpKI
+    maSLLwB+12P80m5EtNmjcPfMNsMAPwZg1bHLou7Kz9AmTwK+hjMOZ5n0Q43A7hK7
+    CDxzg80YcN8ZFkjaIHqpB/ynxvcISIoXI5cYLKPplGBXXCGtofj2dXZJy6s6vcAg
+    TnndMMkpanTIXR12gN6SC2c7nmY/5A+mOx4wCylKStwDlZhE/etsIJk1M4uP2GXc
+    6481IGLerNoC8hGzAC3KkSpCIsa1O0DGGxqP7SCROkDwCc+1d+cib8CuLijw7+xm
+    OuvQUNERRrjRpUekTPr3kyoxR9lXpujiBVx8XRdu2Y9ZqUlXcHDrXfMn1cjoPyAn
+    nmgzTKulZhP7VhI1xFp0KJF9SVLLZuV/6irhnqh4rquQmrhGDMJCp//Zl9bfF6J9
+    bbeRvymWrjoZVjNAf7vLbSZeEyxzGWU6ZxT68yzePcRyGZDwjRyR0r7NoIOdBbjA
+    xyQDNc9L6yA1JiYk3MuugzlZrwWPCKnMn7XdM7USsIUw0nrO0AreHrpOKVHV6C5y
+    +PSqbltgzFexeb/eSx3W5j+E+giITQoGoxgvsMiB6HMRJ4+gxenY56Ec/sMKXv61
+    4WWcQ/wZCacvb1CvHqglJ5YImkHwP9aCfQ==
+    -----END CERTIFICATE-----

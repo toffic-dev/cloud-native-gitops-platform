@@ -1,0 +1,44 @@
+{{- if .Values.vault.enabled }}
+# How this app authenticates to Vault: VSO requests a short-lived token for
+# the app's ServiceAccount (audience "vault") and logs in with it. Vault
+# verifies it via TokenReview and maps it to a read-only policy.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  # No vaultConnectionRef: uses VSO's cluster default connection.
+  method: kubernetes
+  mount: {{ .Values.vault.authMount }}
+  kubernetes:
+    role: {{ .Values.vault.role }}
+    serviceAccount: {{ include "app.serviceAccountName" . }}
+    audiences:
+      - vault
+---
+# What to sync: a KV v2 secret, copied into a Kubernetes Secret and
+# re-checked every refreshAfter. On change, the Deployment is restarted so
+# pods pick up the new value.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  vaultAuthRef: {{ include "app.fullname" . }}
+  mount: {{ .Values.vault.kvMount }}
+  type: kv-v2
+  path: {{ .Values.vault.secretPath }}
+  refreshAfter: {{ .Values.vault.refreshAfter }}
+  destination:
+    name: {{ include "app.fullname" . }}-vault
+    create: true
+    labels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: {{ include "app.fullname" . }}
+{{- end }}

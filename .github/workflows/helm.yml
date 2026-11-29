@@ -52,6 +52,9 @@ jobs:
             echo "::group::kubeconform $env_name"
             helm template "gitops-demo-api" helm/application -n "$env_name" -f "$values" \
               | docker run --rm -i "ghcr.io/yannh/kubeconform:${KUBECONFORM_VERSION}" \
-                  -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" -
+                  -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" \
+                  -schema-location default \
+                  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+                  -
             echo "::endgroup::"
           done

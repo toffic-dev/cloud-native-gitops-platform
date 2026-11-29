@@ -51,6 +51,16 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            {{- if .Values.vault.enabled }}
+            {{- $secretName := printf "%s-vault" (include "app.fullname" .) }}
+            {{- range $envName, $secretKey := .Values.vault.envFromKeys }}
+            - name: {{ $envName }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ $secretKey }}
+            {{- end }}
+            {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           resources:
