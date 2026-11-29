@@ -1,0 +1,37 @@
+# Root "app of apps": Argo CD manages its own AppProjects and Applications
+# from gitops/argocd/{projects,applications}. After bootstrapping Argo CD,
+# this is the only manifest ever applied by hand:
+#
+#   kubectl apply -f gitops/argocd/bootstrap/root.yaml
+#
+# Adding a new component = committing a new Application file. No kubectl.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+spec:
+  # The built-in "default" project; it must be able to create AppProjects
+  # and Applications in the argocd namespace.
+  project: default
+
+  source:
+    repoURL: https://github.com/toffic-dev/cloud-native-gitops-platform.git
+    targetRevision: main
+    path: gitops/argocd
+    directory:
+      recurse: true
+      include: "{projects/*.yaml,applications/*.yaml}"
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      # Deliberately no prune: deleting an Application file should be a
+      # conscious step, not something that cascades through the cluster.
+      prune: false
+      selfHeal: true

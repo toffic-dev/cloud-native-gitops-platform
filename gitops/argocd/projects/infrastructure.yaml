@@ -1,0 +1,34 @@
+# AppProject for cluster add-ons (policy engine, secrets, monitoring).
+# Unlike "platform", these legitimately need cluster-scoped resources
+# (CRDs, ClusterRoles, admission webhooks), so access is broader but
+# restricted to known sources and namespaces.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: infrastructure
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Cluster add-ons managed by the platform team
+
+  sourceRepos:
+    - https://github.com/toffic-dev/cloud-native-gitops-platform.git
+    - https://kyverno.github.io/kyverno/
+
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: kyverno
+    # Cluster-scoped resources (no namespace), e.g. ClusterPolicies and CRDs.
+    - server: https://kubernetes.default.svc
+      namespace: ""
+
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

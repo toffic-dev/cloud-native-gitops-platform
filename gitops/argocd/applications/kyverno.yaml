@@ -1,0 +1,61 @@
+# Kyverno policy engine, installed from the upstream Helm chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+spec:
+  project: infrastructure
+
+  source:
+    repoURL: https://kyverno.github.io/kyverno/
+    chart: kyverno
+    targetRevision: 3.10.0   # Kyverno v1.20.0
+    helm:
+      releaseName: kyverno
+      valuesObject:
+        # Single replicas: local single-node cluster, not HA.
+        admissionController:
+          replicas: 1
+          container:
+            resources:
+              requests: { cpu: 100m, memory: 128Mi }
+              limits: { memory: 384Mi }
+        backgroundController:
+          replicas: 1
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+        reportsController:
+          replicas: 1
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+        # Not used yet (no CleanupPolicies); saves memory.
+        cleanupController:
+          enabled: false
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Kyverno CRDs exceed the client-side apply annotation size limit.
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
