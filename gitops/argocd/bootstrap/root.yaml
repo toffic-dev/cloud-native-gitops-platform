@@ -29,9 +29,20 @@ spec:
     server: https://kubernetes.default.svc
     namespace: argocd
 
+  # Argo CD adds pre-delete-finalizer.* to Applications whose charts ship
+  # PreDelete hooks (e.g. Kyverno). Without this, root and the child app
+  # fight over the finalizer list forever.
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Application
+      jqPathExpressions:
+        - '.metadata.finalizers[]? | select(startswith("pre-delete-finalizer.argocd.argoproj.io"))'
+
   syncPolicy:
     automated:
       # Deliberately no prune: deleting an Application file should be a
       # conscious step, not something that cascades through the cluster.
       prune: false
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true

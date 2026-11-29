@@ -1,0 +1,41 @@
+# Workload hygiene: every container declares resource requests and a memory
+# limit, and long-running containers have liveness and readiness probes.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-resources-and-probes
+  annotations:
+    policies.kyverno.io/title: Require resources and probes
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Containers must set CPU and memory requests and a memory limit so the
+      scheduler can place them and a leak cannot starve the node. Containers
+      must define liveness and readiness probes so Kubernetes can self-heal
+      and route traffic only to ready pods.
+spec:
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, argocd, kyverno]
+  validations:
+    - message: "Every container must set resources.requests.cpu, resources.requests.memory and resources.limits.memory."
+      expression: >-
+        object.spec.containers.all(c,
+          has(c.resources) && has(c.resources.requests) && has(c.resources.limits)
+          && 'cpu' in c.resources.requests && 'memory' in c.resources.requests
+          && 'memory' in c.resources.limits)
+    - message: "Every container must define livenessProbe and readinessProbe."
+      expression: >-
+        object.spec.containers.all(c, has(c.livenessProbe) && has(c.readinessProbe))

@@ -34,6 +34,11 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # Labels Argo CD applies to the namespace it creates/manages.
+    # Kyverno's restrict-image-registries policy targets this label.
+    managedNamespaceMetadata:
+      labels:
+        platform.toffic.dev/workload: application
     syncOptions:
       - CreateNamespace=true
       - PrunePropagationPolicy=foreground

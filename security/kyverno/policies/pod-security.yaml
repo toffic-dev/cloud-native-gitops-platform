@@ -1,0 +1,71 @@
+# Pod hardening: no privileged/host access, must run as non-root,
+# no privilege escalation, all Linux capabilities dropped.
+# Applies to every namespace except platform system namespaces.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: pod-security-hardening
+  annotations:
+    policies.kyverno.io/title: Pod security hardening
+    policies.kyverno.io/category: Pod Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Pods must not use privileged mode or host namespaces/paths, must run as
+      non-root, must disallow privilege escalation and must drop ALL capabilities.
+spec:
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, argocd, kyverno]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    - name: podRunAsNonRoot
+      expression: >-
+        has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot)
+        && object.spec.securityContext.runAsNonRoot == true
+  validations:
+    - message: "Host namespaces (hostNetwork, hostPID, hostIPC) are not allowed."
+      expression: >-
+        !(has(object.spec.hostNetwork) && object.spec.hostNetwork)
+        && !(has(object.spec.hostPID) && object.spec.hostPID)
+        && !(has(object.spec.hostIPC) && object.spec.hostIPC)
+    - message: "hostPath volumes are not allowed."
+      expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))
+    - message: "Privileged containers are not allowed."
+      expression: >-
+        variables.allContainers.all(c,
+          !has(c.securityContext) || !has(c.securityContext.privileged)
+          || c.securityContext.privileged == false)
+    - message: "Containers must run as non-root (set runAsNonRoot: true on the pod or every container)."
+      expression: >-
+        variables.allContainers.all(c,
+          (has(c.securityContext) && has(c.securityContext.runAsNonRoot))
+            ? c.securityContext.runAsNonRoot == true
+            : variables.podRunAsNonRoot)
+    - message: "Containers must set securityContext.allowPrivilegeEscalation: false."
+      expression: >-
+        variables.allContainers.all(c,
+          has(c.securityContext) && has(c.securityContext.allowPrivilegeEscalation)
+          && c.securityContext.allowPrivilegeEscalation == false)
+    - message: "Containers must drop ALL capabilities (securityContext.capabilities.drop: [\"ALL\"])."
+      expression: >-
+        variables.allContainers.all(c,
+          has(c.securityContext) && has(c.securityContext.capabilities)
+          && has(c.securityContext.capabilities.drop)
+          && c.securityContext.capabilities.drop.exists(d, d == 'ALL'))
