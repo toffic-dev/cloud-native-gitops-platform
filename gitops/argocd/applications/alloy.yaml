@@ -22,6 +22,15 @@ spec:
     helm:
       releaseName: alloy
       valuesObject:
+        global:
+          # In this chart the pod security context is a global setting.
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            fsGroup: 473
+            seccompProfile:
+              type: RuntimeDefault
         controller:
           type: deployment
           replicas: 1
@@ -30,13 +39,6 @@ spec:
               - name: tmp
                 emptyDir:
                   sizeLimit: 256Mi
-          podSecurityContext:
-            runAsNonRoot: true
-            runAsUser: 473
-            runAsGroup: 473
-            fsGroup: 473
-            seccompProfile:
-              type: RuntimeDefault
         alloy:
           stabilityLevel: generally-available
           resources:

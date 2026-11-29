@@ -24,6 +24,10 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
+    # kube-prometheus-stack creates headless Services in kube-system so
+    # Prometheus can scrape the kubelet and CoreDNS.
+    - server: https://kubernetes.default.svc
+      namespace: kube-system
     - server: https://kubernetes.default.svc
       namespace: kyverno
     - server: https://kubernetes.default.svc
