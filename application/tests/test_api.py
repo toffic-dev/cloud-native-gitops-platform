@@ -45,6 +45,28 @@ def test_settings_repr_hides_secret(monkeypatch: pytest.MonkeyPatch):
     assert "do-not-log-me" not in repr(get_settings())
 
 
+def test_fault_injection_off_by_default(client: TestClient):
+    assert all(client.get("/").status_code == 200 for _ in range(50))
+
+
+def test_fault_injection_fails_root_but_not_health(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("FAULT_ERROR_RATE", "1.0")
+    with TestClient(create_app()) as c:
+        assert c.get("/").status_code == 500
+        assert c.get("/health/live").status_code == 200
+        assert c.get("/health/ready").status_code == 200
+        metrics = c.get("/metrics").text
+    assert 'http_requests_total{method="GET",path="/",status="500"}' in metrics
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("0.3", 0.3), ("5", 1.0), ("-1", 0.0), ("abc", 0.0)])
+def test_fault_rate_is_clamped(monkeypatch: pytest.MonkeyPatch, raw: str, expected: float):
+    from app.config import get_settings
+
+    monkeypatch.setenv("FAULT_ERROR_RATE", raw)
+    assert get_settings().fault_error_rate == expected
+
+
 def test_liveness(client: TestClient):
     response = client.get("/health/live")
     assert response.status_code == 200

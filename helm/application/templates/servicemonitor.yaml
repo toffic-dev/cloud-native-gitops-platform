@@ -13,6 +13,10 @@ spec:
   namespaceSelector:
     matchNames:
       - {{ .Release.Namespace }}
+  # Copied onto every series as rollouts_pod_template_hash, so canary
+  # analysis can query the new version's pods separately from stable.
+  podTargetLabels:
+    - rollouts-pod-template-hash
   endpoints:
     - port: http
       path: /metrics

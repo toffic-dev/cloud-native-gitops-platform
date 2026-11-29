@@ -1,10 +1,12 @@
 """FastAPI application exposing info, health and Prometheus metrics endpoints."""
 
+import logging
+import random
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
@@ -22,12 +24,20 @@ REQUEST_LATENCY = Histogram(
 )
 
 
+logger = logging.getLogger("uvicorn.error")
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Startup work (e.g. connecting to dependencies) goes here.
+        if settings.fault_error_rate > 0:
+            logger.warning(
+                "FAULT INJECTION ACTIVE: %.0f%% of GET / requests will return 500",
+                settings.fault_error_rate * 100,
+            )
         app.state.ready = True
         yield
         app.state.ready = False
@@ -48,6 +58,8 @@ def create_app() -> FastAPI:
 
     @app.get("/")
     async def root() -> dict[str, object]:
+        if settings.fault_error_rate and random.random() < settings.fault_error_rate:
+            raise HTTPException(status_code=500, detail="injected fault")
         return {
             "service": settings.app_name,
             "version": settings.app_version,

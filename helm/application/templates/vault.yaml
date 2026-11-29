@@ -39,6 +39,6 @@ spec:
     labels:
       {{- include "app.selectorLabels" . | nindent 6 }}
   rolloutRestartTargets:
-    - kind: Deployment
+    - kind: {{ ternary "argo.Rollout" "Deployment" .Values.rollout.enabled }}
       name: {{ include "app.fullname" . }}
 {{- end }}

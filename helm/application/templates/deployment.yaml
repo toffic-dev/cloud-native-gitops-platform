@@ -1,5 +1,15 @@
+{{- /*
+  The same pod template is rendered as a plain Deployment (rolling update)
+  or, with rollout.enabled, as an Argo Rollouts canary with automated
+  Prometheus analysis and automatic rollback.
+*/ -}}
+{{- if .Values.rollout.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ include "app.fullname" . }}
   labels:
@@ -8,7 +18,26 @@ spec:
   replicas: {{ .Values.replicaCount }}
   revisionHistoryLimit: 5
   strategy:
+  {{- if .Values.rollout.enabled }}
+    canary:
+      # Never drop below the desired replica count while shifting versions.
+      maxUnavailable: 0
+      maxSurge: 1
+      # Background analysis runs from step 1 until the rollout completes.
+      # Any failed measurement aborts the rollout and scales the canary away.
+      analysis:
+        templates:
+          - templateName: {{ include "app.fullname" . }}
+        startingStep: 1
+        args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+      steps:
+        {{- toYaml .Values.rollout.steps | nindent 8 }}
+  {{- else }}
     {{- toYaml .Values.strategy | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "app.selectorLabels" . | nindent 6 }}

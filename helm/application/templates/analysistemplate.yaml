@@ -1,0 +1,50 @@
+{{- if .Values.rollout.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $job := include "app.fullname" . }}
+{{- $a := .Values.rollout.analysis }}
+# Canary health checks, evaluated against Prometheus for the canary pods
+# only (selected by their rollouts-pod-template-hash), so the healthy stable
+# pods cannot dilute a bad release's error rate.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: error-rate
+      # Wait for at least two scrapes of the new pods before judging.
+      initialDelay: {{ $a.initialDelay }}
+      interval: {{ $a.interval }}
+      failureLimit: {{ $a.failureLimit }}
+      # No traffic -> 0/1 = 0: an idle canary is not failed for lack of data.
+      successCondition: result[0] < {{ $a.maxErrorRate }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            (
+              sum(rate(http_requests_total{namespace="{{ $ns }}", job="{{ $job }}", rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}", status=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            (
+              sum(rate(http_requests_total{namespace="{{ $ns }}", job="{{ $job }}", rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[1m]))
+              or vector(1)
+            )
+    - name: p95-latency
+      initialDelay: {{ $a.initialDelay }}
+      interval: {{ $a.interval }}
+      failureLimit: {{ $a.failureLimit }}
+      successCondition: result[0] < {{ $a.maxP95LatencySeconds }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ $ns }}", job="{{ $job }}", rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[1m]))
+            ) or vector(0)
+{{- end }}

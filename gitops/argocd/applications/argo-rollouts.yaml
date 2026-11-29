@@ -1,0 +1,59 @@
+# Argo Rollouts: progressive delivery (canary) with automated analysis
+# against Prometheus and automatic rollback.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-rollouts
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+  labels:
+    app.kubernetes.io/part-of: cloud-native-gitops-platform
+spec:
+  project: infrastructure
+
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-rollouts
+    targetRevision: 2.43.12   # Argo Rollouts v1.10.2
+    helm:
+      releaseName: argo-rollouts
+      valuesObject:
+        controller:
+          # Single-node lab: one replica (default is 2 with leader election).
+          replicas: 1
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 192Mi }
+          # Chart ships no readiness probe; Kyverno's require-probes needs one.
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 10
+          metrics:
+            enabled: true
+            serviceMonitor:
+              enabled: true
+        dashboard:
+          enabled: false
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argo-rollouts
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
