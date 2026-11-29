@@ -1,0 +1,16 @@
+# Keep the build context small and free of local/dev artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+.env
+.env.*
+*.log
+Dockerfile
+.dockerignore
+README.md
