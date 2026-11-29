@@ -2,10 +2,13 @@
 # Argo CD renders the chart with these values; CI updates image.tag.
 image:
   tag: sha-6492be6
-replicaCount: 2
+# 5 replicas so canary steps map to whole pods (20% = 1 pod).
+replicaCount: 5
 env:
   APP_ENV: dev
 monitoring:
+  enabled: true
+rollout:
   enabled: true
 vault:
   enabled: true
